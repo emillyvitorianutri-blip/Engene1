@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>engene</title>
+  <style>
+    body { font-family: sans-serif; max-width: 420px; margin: auto; padding: 20px; }
+    input, button { box-sizing: border-box; width: 100%; padding: 14px; margin-bottom: 10px; font-size: 16px; }
+    button { background: #4f46e5; color: white; border: none; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <h1>engene</h1>
+  <input id="usuario" placeholder="Nome de usuário">
+  <input id="email" type="email" placeholder="E-mail">
+  <input id="senha" type="password" placeholder="Senha (mínimo 6)">
+  <button onclick="cadastrar()">Criar conta</button>
+  <button onclick="entrar()">Entrar</button>
+  <p id="msg"></p>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const banco = supabase.createClient("https://csolcfljjcnhnhicvieh.supabase.co", "sb_publishable_szOZOpXlv_K9NPxTE-RNLA_eNfzA4tS");
+    const valor = id => document.getElementById(id).value.trim();
+    const avisar = texto => document.getElementById("msg").textContent = texto;
+
+    async function cadastrar() {
+      if (!valor("usuario")) return avisar("Escolha um nome de usuário.");
+      const { data, error } = await banco.auth.signUp({ email: valor("email"), password: valor("senha") });
+      if (error) return avisar(error.message);
+      criarPerfil(data.user.id);
+    }
+
+    async function entrar() {
+      const { data, error } = await banco.auth.signInWithPassword({ email: valor("email"), password: valor("senha") });
+      if (error) return avisar(error.message);
+      const { data: perfil } = await banco.from("perfis").select().eq("id", data.user.id).maybeSingle();
+      if (perfil) return avisar("Olá, " + perfil.usuario + "!");
+      if (!valor("usuario")) return avisar("Preencha o nome de usuário e clique em Entrar.");
+      criarPerfil(data.user.id);
+    }
+
+    async function criarPerfil(id) {
+      const { error } = await banco.from("perfis").insert({ id: id, usuario: valor("usuario") });
+      avisar(error ? "Não deu (o nome pode já existir). Tente outro e clique em Entrar." : "Conta criada!");
+    }
+  </script>
+</body>
+</html>
