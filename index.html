@@ -457,6 +457,21 @@
       avisar("Comentário enviado!");
     }
 
+    async function anexarPerfis(posts) {
+      const lista = posts || [];
+      const ids = [...new Set(lista.map(p => p.autor || p.autor_id).filter(Boolean))];
+      if (!ids.length) return lista;
+      const { data: perfis } = await banco
+        .from("perfis")
+        .select("id, usuario, nome_publico, foto")
+        .in("id", ids);
+      const mapa = new Map((perfis || []).map(u => [u.id, u]));
+      return lista.map(p => {
+        const autorId = p.autor || p.autor_id;
+        return { ...p, autor: autorId, perfis: mapa.get(autorId) || null };
+      });
+    }
+
     function renderPost(p) {
       const card = document.createElement("div");
       card.className = "card";
@@ -509,15 +524,25 @@
     }
 
     async function carregarFeed() {
-      const { data, error } = await banco
-        .from("publicacoes")
-        .select("*, perfis(id, usuario, nome_publico, foto)")
-        .order("id", { ascending: false });
       const box = $("lista-feed");
-      if (error) return avisar(error.message);
+      let res = await banco
+        .from("publicacoes")
+        .select("*, perfis!publicacoes_autor_fkey(id, usuario, nome_publico, foto)")
+        .order("id", { ascending: false });
+
+      if (res.error) {
+        const simples = await banco
+          .from("publicacoes")
+          .select("*")
+          .order("id", { ascending: false });
+        if (simples.error) return avisar(simples.error.message);
+        res = { data: await anexarPerfis(simples.data), error: null };
+      }
+
+      const data = res.data || [];
       box.innerHTML = "";
-      if (!data?.length) box.innerHTML = "<p class='muted'>Nenhum post ainda. Vá em Publicar!</p>";
-      for (const p of data || []) box.appendChild(renderPost(p));
+      if (!data.length) box.innerHTML = "<p class='muted'>Nenhum post ainda. Vá em Publicar!</p>";
+      for (const p of data) box.appendChild(renderPost(p));
     }
 
     async function buscarPessoas() {
@@ -571,12 +596,22 @@
       const { data: p } = await banco.from("perfis").select("*").eq("id", perfilId).maybeSingle();
       if (!p) return box.innerHTML = "<p class='muted'>Perfil não encontrado.</p>";
 
-      const { data: posts } = await banco
+      let res = await banco
         .from("publicacoes")
-        .select("*, perfis(id, usuario, nome_publico, foto)")
+        .select("*, perfis!publicacoes_autor_fkey(id, usuario, nome_publico, foto)")
         .eq("autor", perfilId)
         .order("id", { ascending: false });
 
+      if (res.error) {
+        const simples = await banco
+          .from("publicacoes")
+          .select("*")
+          .eq("autor", perfilId)
+          .order("id", { ascending: false });
+        res = { data: await anexarPerfis(simples.data), error: simples.error };
+      }
+
+      const posts = res.data || [];
       box.innerHTML = "";
       const head = document.createElement("div");
       head.className = "card";
@@ -598,10 +633,10 @@
 
       const titulo = document.createElement("p");
       titulo.className = "muted";
-      titulo.textContent = `Posts (${(posts || []).length}) — visão pública do perfil`;
+      titulo.textContent = `Posts (${posts.length}) — visão pública do perfil`;
       box.appendChild(titulo);
 
-      for (const post of posts || []) box.appendChild(renderPost(post));
+      for (const post of posts) box.appendChild(renderPost(post));
     }
 
     async function carregarNotificacoes() {
