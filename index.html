@@ -61,6 +61,12 @@
     .acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     .acoes button { width: auto; flex: 1 1 auto; padding: 6px 8px; font-size: 12px; margin: 0; }
     .capa { width: 52px; height: 74px; object-fit: cover; border-radius: 6px; background: #e2e8f0; flex-shrink: 0; }
+    .midia-post {
+      width: 100%; max-height: 360px; object-fit: cover;
+      border-radius: 10px; margin-top: 8px; display: block; background: #000;
+    }
+    video.midia-post { object-fit: contain; }
+    .preview-box { margin-bottom: 8px; }
     .res-item {
       display: flex; gap: 10px; align-items: center; padding: 10px;
       border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; cursor: pointer;
@@ -93,7 +99,7 @@
     <!-- LOGIN / CADASTRO -->
     <div id="tela-auth" class="card">
       <h2>Engene1</h2>
-      <p class="muted">Sua rede para livros, filmes e músicas.</p>
+      <p class="muted">Sua rede para posts, livros, filmes e músicas.</p>
       <input id="email" type="email" placeholder="E-mail">
       <input id="senha" type="password" placeholder="Senha">
       <button onclick="cadastrar()">Criar conta</button>
@@ -123,28 +129,38 @@
       <!-- ABA BUSCAR OBRA & PUBLICAR -->
       <section id="aba-publicar" class="oculto">
         <div class="card">
-          <h3 style="margin-top:0" data-i18n="publicar">Nova resenha</h3>
-          <select id="pub-tipo">
+          <h3 style="margin-top:0" data-i18n="publicar">Nova publicação</h3>
+          <select id="pub-tipo" onchange="atualizarFormPublicar()">
+            <option value="post">Post normal (sem nota)</option>
             <option value="livro">Livro (Open Library)</option>
             <option value="musica">Música (iTunes)</option>
             <option value="filme">Filme (manual)</option>
           </select>
-          <div class="row">
-            <input id="busca-obra" placeholder="Pesquisar livro ou música..." style="margin:0">
-            <button onclick="buscarObra()" style="width:auto;margin:0;white-space:nowrap">Buscar</button>
-          </div>
-          <div id="resultados-obra" style="margin-top:8px"></div>
 
-          <input id="pub-obra" placeholder="Título da obra selecionada">
-          <input id="pub-capa" type="hidden">
-          <select id="pub-nota">
+          <div id="bloco-busca-obra" class="oculto">
+            <div class="row">
+              <input id="busca-obra" placeholder="Pesquisar livro ou música..." style="margin:0">
+              <button onclick="buscarObra()" style="width:auto;margin:0;white-space:nowrap">Buscar</button>
+            </div>
+            <div id="resultados-obra" style="margin-top:8px"></div>
+            <input id="pub-obra" placeholder="Título da obra selecionada">
+            <input id="pub-capa" type="hidden">
+          </div>
+
+          <select id="pub-nota" class="oculto">
             <option value="5">★★★★★ (5)</option>
             <option value="4">★★★★ (4)</option>
             <option value="3">★★★ (3)</option>
             <option value="2">★★ (2)</option>
             <option value="1">★ (1)</option>
           </select>
-          <textarea id="pub-texto" rows="3" placeholder="Escreva sua opinião ou resenha..."></textarea>
+
+          <textarea id="pub-texto" rows="3" placeholder="O que está acontecendo? Escreva seu post ou resenha..."></textarea>
+
+          <label class="muted">Foto ou vídeo (opcional, estilo Twitter)</label>
+          <input id="pub-midia" type="file" accept="image/*,video/*" onchange="previewMidia()">
+          <div id="preview-midia" class="preview-box oculto"></div>
+
           <button onclick="publicar()">Publicar</button>
         </div>
       </section>
@@ -248,11 +264,12 @@
     let postsPorId = new Map();
     let comentariosAbertos = new Set();
     let postDestacadoId = null;
+    let previewUrlAtual = null;
 
     const I18N = {
-      "pt-BR": { feed: "Feed", publicar: "Nova resenha", pessoas: "Buscar pessoas", notificacoes: "Notificações", config: "Configurações" },
-      "en": { feed: "Feed", publicar: "New review", pessoas: "Search people", notificacoes: "Notifications", config: "Settings" },
-      "es": { feed: "Inicio", publicar: "Nueva reseña", pessoas: "Buscar personas", notificacoes: "Notificaciones", config: "Ajustes" }
+      "pt-BR": { feed: "Feed", publicar: "Nova publicação", pessoas: "Buscar pessoas", notificacoes: "Notificações", config: "Configurações" },
+      "en": { feed: "Feed", publicar: "New post", pessoas: "Search people", notificacoes: "Notifications", config: "Settings" },
+      "es": { feed: "Inicio", publicar: "Nueva publicación", pessoas: "Buscar personas", notificacoes: "Notificaciones", config: "Ajustes" }
     };
 
     function avisar(texto) {
@@ -273,12 +290,45 @@
       });
     }
 
+    function atualizarFormPublicar() {
+      const tipo = $("pub-tipo").value;
+      const ehPostNormal = tipo === "post";
+      $("bloco-busca-obra").classList.toggle("oculto", ehPostNormal);
+      $("pub-nota").classList.toggle("oculto", ehPostNormal);
+      if (ehPostNormal) {
+        $("pub-obra").value = "";
+        $("pub-capa").value = "";
+        $("resultados-obra").innerHTML = "";
+      }
+    }
+
+    function previewMidia() {
+      const arq = $("pub-midia").files[0];
+      const box = $("preview-midia");
+      if (previewUrlAtual) {
+        URL.revokeObjectURL(previewUrlAtual);
+        previewUrlAtual = null;
+      }
+      if (!arq) {
+        box.innerHTML = "";
+        box.classList.add("oculto");
+        return;
+      }
+      previewUrlAtual = URL.createObjectURL(arq);
+      const ehVideo = arq.type.startsWith("video/");
+      box.innerHTML = ehVideo
+        ? `<video class="midia-post" src="${previewUrlAtual}" controls playsinline></video>`
+        : `<img class="midia-post" src="${previewUrlAtual}" alt="Prévia">`;
+      box.classList.remove("oculto");
+    }
+
     function ir(aba) {
       ["feed", "publicar", "pessoas", "notificacoes", "perfil", "config"].forEach(a => {
         $("aba-" + a).classList.toggle("oculto", a !== aba);
         $("btn-" + a).classList.toggle("ativo", a === aba);
       });
       if (aba === "feed") carregarFeed();
+      if (aba === "publicar") atualizarFormPublicar();
       if (aba === "notificacoes") carregarNotificacoes();
       if (aba === "config") preencherConfig();
     }
@@ -305,9 +355,12 @@
     }
 
     async function uploadArquivo(bucket, arquivo, nomeBase) {
-      const ext = (arquivo.name.split(".").pop() || "jpg").toLowerCase();
-      const caminho = `${eu.id}/${nomeBase}-${Date.now()}.${ext}`;
-      const up = await banco.storage.from(bucket).upload(caminho, arquivo, { upsert: true });
+      const ext = (arquivo.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const caminho = `${eu.id}/${nomeBase}-${Date.now()}.${ext || "bin"}`;
+      const up = await banco.storage.from(bucket).upload(caminho, arquivo, {
+        upsert: true,
+        contentType: arquivo.type || undefined
+      });
       if (up.error) throw new Error(up.error.message);
       return banco.storage.from(bucket).getPublicUrl(caminho).data.publicUrl;
     }
@@ -355,6 +408,7 @@
       $("tela-onboarding").classList.add("oculto");
       $("app").classList.remove("oculto");
       $("nav").classList.remove("oculto");
+      atualizarFormPublicar();
       ir("feed");
     }
 
@@ -370,4 +424,614 @@
         if (tipo === "livro") {
           const r = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=5`);
           const j = await r.json();
-          itens = (j.docs || []).
+          itens = (j.docs || []).map(d => ({
+            titulo: d.title,
+            sub: (d.author_name || []).slice(0, 2).join(", "),
+            capa: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : ""
+          }));
+        } else if (tipo === "musica") {
+          const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=5`);
+          const j = await r.json();
+          itens = (j.results || []).map(m => ({
+            titulo: `${m.trackName} — ${m.artistName}`,
+            sub: m.collectionName || "",
+            capa: m.artworkUrl100 || ""
+          }));
+        } else {
+          box.innerHTML = "<p class='muted'>Para filmes, digite o título abaixo e publique.</p>";
+          return;
+        }
+        box.innerHTML = "";
+        for (const it of itens) {
+          const div = document.createElement("div");
+          div.className = "res-item";
+          div.innerHTML = `${it.capa ? `<img class="capa" src="${it.capa}">` : `<div class="capa"></div>`}
+            <div><strong>${it.titulo}</strong><div class="muted">${it.sub}</div></div>`;
+          div.onclick = () => {
+            $("pub-obra").value = it.titulo;
+            $("pub-capa").value = it.capa;
+            box.innerHTML = `<p class="muted">Selecionado: <strong>${it.titulo}</strong></p>`;
+          };
+          box.appendChild(div);
+        }
+      } catch (e) {
+        box.innerHTML = "<p class='muted'>Não foi possível buscar agora. Você pode digitar manualmente.</p>";
+      }
+    }
+
+    async function publicar() {
+      const tipo = $("pub-tipo").value;
+      const ehPostNormal = tipo === "post";
+      const obra = ehPostNormal ? "Post" : $("pub-obra").value.trim();
+      const texto = $("pub-texto").value.trim();
+      const arqMidia = $("pub-midia").files[0];
+
+      if (!ehPostNormal && !obra) return avisar("Preencha o título da obra.");
+      if (!texto && !arqMidia) return avisar("Escreva algo ou anexe uma foto/vídeo.");
+
+      let midiaUrl = null;
+      let midiaTipo = null;
+      if (arqMidia) {
+        try {
+          midiaUrl = await uploadArquivo("midias", arqMidia, "midia");
+          midiaTipo = arqMidia.type.startsWith("video/") ? "video" : "imagem";
+        } catch (e) {
+          return avisar("Erro no upload da mídia: " + e.message);
+        }
+      }
+
+      const payload = {
+        tipo,
+        obra,
+        obra_capa: ehPostNormal ? null : ($("pub-capa").value || null),
+        nota: ehPostNormal ? null : Number($("pub-nota").value),
+        texto: texto || ""
+      };
+
+      // Tenta salvar com colunas de mídia; se a tabela ainda não tiver essas colunas, embute marcador seguro no texto
+      let { error } = await banco.from("publicacoes").insert({
+        ...payload,
+        midia_url: midiaUrl,
+        midia_tipo: midiaTipo
+      });
+
+      if (error && midiaUrl) {
+        const tag = midiaTipo === "video" ? `[video:${midiaUrl}]` : `[img:${midiaUrl}]`;
+        const fallback = await banco.from("publicacoes").insert({
+          ...payload,
+          texto: texto ? `${texto}\n${tag}` : tag
+        });
+        error = fallback.error;
+      }
+
+      if (error) return avisar(error.message);
+
+      $("pub-obra").value = "";
+      $("pub-capa").value = "";
+      $("pub-texto").value = "";
+      $("pub-midia").value = "";
+      $("resultados-obra").innerHTML = "";
+      previewMidia();
+      avisar("Publicado!");
+      ir("feed");
+    }
+
+    function extrairMidiaPost(p) {
+      if (p.midia_url) {
+        return {
+          url: p.midia_url,
+          tipo: p.midia_tipo || (/\.(mp4|webm|mov|ogg)(\?|$)/i.test(p.midia_url) ? "video" : "imagem"),
+          textoLimpo: p.texto || ""
+        };
+      }
+      const match = (p.texto || "").match(/\[(img|video):(https?:\/\/[^\s\]]+)\]/i);
+      if (match) {
+        return {
+          tipo: match[1].toLowerCase() === "video" ? "video" : "imagem",
+          url: match[2],
+          textoLimpo: (p.texto || "").replace(match[0], "").trim()
+        };
+      }
+      return { url: null, tipo: null, textoLimpo: p.texto || "" };
+    }
+
+    async function notificar(destinatarioId, tipo, publicacaoId = null) {
+      if (!destinatarioId || destinatarioId === eu.id) return;
+      await banco.from("notificacoes").insert({
+        destinatario_id: destinatarioId, ator_id: eu.id, tipo, publicacao_id: publicacaoId
+      });
+    }
+
+    async function toggleCurtir(pubId, autorId, recarregarPerfilId = null) {
+      if (minhasCurtidas.has(pubId)) {
+        await banco.from("curtidas").delete().eq("usuario_id", eu.id).eq("publicacao_id", pubId);
+        minhasCurtidas.delete(pubId);
+      } else {
+        await banco.from("curtidas").insert({ usuario_id: eu.id, publicacao_id: pubId });
+        minhasCurtidas.add(pubId);
+        await notificar(autorId, "curtida", pubId);
+      }
+      if (recarregarPerfilId) await abrirPerfil(recarregarPerfilId);
+      else await carregarFeed();
+    }
+
+    async function repostar(p, comComentario, recarregarPerfilId = null) {
+      let texto = p.texto;
+      let tipo = "repost";
+      if (comComentario) {
+        const resp = prompt("Escreva seu comentário para o repost (citação):");
+        if (!resp || !resp.trim()) return;
+        texto = resp.trim();
+        tipo = "quote";
+      }
+      const { error } = await banco.from("publicacoes").insert({
+        tipo: p.tipo, obra: p.obra, obra_capa: p.obra_capa, nota: p.nota,
+        texto, repost_de: p.id, eh_repost: !comComentario
+      });
+      if (error) return avisar(error.message);
+      await notificar(p.autor, tipo, p.id);
+      avisar(comComentario ? "Citado com comentário!" : "Repostado!");
+      if (recarregarPerfilId) await abrirPerfil(recarregarPerfilId);
+      else await carregarFeed();
+    }
+
+    async function comentar(pubId, autorId, containerEl) {
+      const texto = prompt("Seu comentário:");
+      if (!texto || !texto.trim()) return;
+      const { error } = await banco.from("comentarios").insert({
+        publicacao_id: pubId, texto: texto.trim()
+      });
+      if (error) return avisar(error.message);
+      await notificar(autorId, "comentario", pubId);
+      comentariosAbertos.add(pubId);
+      avisar("Comentário enviado!");
+      if (containerEl) await carregarComentarios(pubId, containerEl);
+      const st = statsPosts.get(pubId) || { curtidas: 0, comentarios: 0, reposts: 0, quotes: 0 };
+      st.comentarios += 1;
+      statsPosts.set(pubId, st);
+      const btnCom = document.querySelector(`[data-btn-com="${pubId}"]`);
+      if (btnCom) btnCom.textContent = `💬 ${st.comentarios}`;
+    }
+
+    async function carregarComentarios(pubId, containerEl) {
+      containerEl.innerHTML = "<p class='muted'>Carregando comentários...</p>";
+      const { data, error } = await banco
+        .from("comentarios")
+        .select("id, texto, criado_em, autor_id")
+        .eq("publicacao_id", pubId)
+        .order("id", { ascending: true });
+      if (error) {
+        containerEl.innerHTML = `<p class='muted'>Erro: ${error.message}</p>`;
+        return;
+      }
+      const ids = [...new Set((data || []).map(c => c.autor_id).filter(Boolean))];
+      let mapa = new Map();
+      if (ids.length) {
+        const { data: perfis } = await banco.from("perfis").select("id, usuario, nome_publico").in("id", ids);
+        mapa = new Map((perfis || []).map(u => [u.id, u]));
+      }
+      containerEl.innerHTML = "";
+      if (!data?.length) {
+        containerEl.innerHTML = "<p class='muted'>Ainda não há comentários.</p>";
+        return;
+      }
+      for (const c of data) {
+        const u = mapa.get(c.autor_id);
+        const item = document.createElement("div");
+        item.className = "comentario-item";
+        const nome = u?.nome_publico || u?.usuario || "usuário";
+        item.innerHTML = `<strong>${nome}</strong> <span class="muted">@${u?.usuario || "usuario"}</span>: `;
+        const txt = document.createElement("span");
+        txt.textContent = c.texto;
+        item.appendChild(txt);
+        containerEl.appendChild(item);
+      }
+    }
+
+    async function anexarPerfis(posts) {
+      const lista = posts || [];
+      const ids = [...new Set(lista.map(p => p.autor || p.autor_id).filter(Boolean))];
+      if (!ids.length) return lista;
+      const { data: perfis } = await banco
+        .from("perfis")
+        .select("id, usuario, nome_publico, foto")
+        .in("id", ids);
+      const mapa = new Map((perfis || []).map(u => [u.id, u]));
+      return lista.map(p => {
+        const autorId = p.autor || p.autor_id;
+        return { ...p, autor: autorId, perfis: mapa.get(autorId) || null };
+      });
+    }
+
+    async function carregarEstatisticas(posts) {
+      const ids = (posts || []).map(p => p.id).filter(Boolean);
+      statsPosts = new Map();
+      postsPorId = new Map((posts || []).map(p => [p.id, p]));
+      for (const id of ids) {
+        statsPosts.set(id, { curtidas: 0, comentarios: 0, reposts: 0, quotes: 0 });
+      }
+      if (!ids.length) return;
+
+      const [curRes, comRes, repRes] = await Promise.all([
+        banco.from("curtidas").select("publicacao_id").in("publicacao_id", ids),
+        banco.from("comentarios").select("publicacao_id").in("publicacao_id", ids),
+        banco.from("publicacoes").select("repost_de, eh_repost").in("repost_de", ids)
+      ]);
+
+      for (const row of curRes.data || []) {
+        const st = statsPosts.get(row.publicacao_id);
+        if (st) st.curtidas += 1;
+      }
+      for (const row of comRes.data || []) {
+        const st = statsPosts.get(row.publicacao_id);
+        if (st) st.comentarios += 1;
+      }
+      for (const row of repRes.data || []) {
+        const st = statsPosts.get(row.repost_de);
+        if (!st) continue;
+        if (row.eh_repost) st.reposts += 1;
+        else st.quotes += 1;
+      }
+    }
+
+    function renderPost(p, perfilContextoId = null) {
+      const card = document.createElement("div");
+      card.className = "card" + (postDestacadoId === p.id ? " destaque-post" : "");
+      card.id = `post-${p.id}`;
+
+      const autorNome = p.perfis?.nome_publico || p.perfis?.usuario || "usuário";
+      const autorUser = p.perfis?.usuario || "usuario";
+      const foto = p.perfis?.foto || "";
+      const curtiu = minhasCurtidas.has(p.id);
+      const st = statsPosts.get(p.id) || { curtidas: 0, comentarios: 0, reposts: 0, quotes: 0 };
+      const midia = extrairMidiaPost(p);
+      const ehPostNormal = p.tipo === "post";
+
+      const header = document.createElement("div");
+      header.className = "row";
+      header.style.cursor = "pointer";
+      header.onclick = () => abrirPerfil(p.autor);
+      header.innerHTML = `${foto ? `<img class="avatar-sm" src="${foto}">` : `<div class="avatar-sm"></div>`}
+        <div><strong>${autorNome}</strong> <span class="muted">@${autorUser}</span>
+        ${ehPostNormal ? `<span class="badge">Post</span>` : `<span class="badge">${p.tipo}</span>`}
+        ${p.repost_de ? `<span class="badge">${p.eh_repost ? "Repost" : "Citação"}</span>` : ""}</div>`;
+      card.appendChild(header);
+
+      const corpo = document.createElement("div");
+      corpo.style.marginTop = "8px";
+      if (!ehPostNormal) {
+        const linhaObra = document.createElement("div");
+        linhaObra.className = "row";
+        linhaObra.style.alignItems = "flex-start";
+        linhaObra.innerHTML = `${p.obra_capa ? `<img class="capa" src="${p.obra_capa}">` : ""}
+          <div style="flex:1"><strong>${p.obra}</strong> <span class="muted">${"★".repeat(p.nota || 0)}</span></div>`;
+        corpo.appendChild(linhaObra);
+      }
+      if (midia.textoLimpo) {
+        const txt = document.createElement("p");
+        txt.style.margin = ehPostNormal ? "0" : "8px 0 0 0";
+        txt.style.whiteSpace = "pre-wrap";
+        txt.textContent = midia.textoLimpo;
+        corpo.appendChild(txt);
+      }
+      if (midia.url) {
+        corpo.innerHTML += midia.tipo === "video"
+          ? `<video class="midia-post" src="${midia.url}" controls playsinline></video>`
+          : `<img class="midia-post" src="${midia.url}" alt="Mídia da publicação">`;
+      }
+      card.appendChild(corpo);
+
+      if (p.repost_de && postsPorId.get(p.repost_de)) {
+        const orig = postsPorId.get(p.repost_de);
+        const origMidia = extrairMidiaPost(orig);
+        const qBox = document.createElement("div");
+        qBox.className = "quote-box";
+        qBox.innerHTML = `<div class="muted">${orig.tipo === "post" ? "Post original" : `Publicação original: <strong>${orig.obra}</strong> (${orig.tipo})`}</div>`;
+        const qTxt = document.createElement("div");
+        qTxt.textContent = origMidia.textoLimpo || (origMidia.url ? "[Mídia]" : "");
+        qBox.appendChild(qTxt);
+        card.appendChild(qBox);
+      }
+
+      const resumo = document.createElement("div");
+      resumo.className = "muted";
+      resumo.style.marginTop = "8px";
+      resumo.textContent = `${st.curtidas} curtidas · ${st.comentarios} comentários · ${st.reposts} reposts · ${st.quotes} citações`;
+      card.appendChild(resumo);
+
+      const comBox = document.createElement("div");
+      comBox.className = "comentarios-box" + (comentariosAbertos.has(p.id) ? "" : " oculto");
+      if (comentariosAbertos.has(p.id)) carregarComentarios(p.id, comBox);
+
+      const acoes = document.createElement("div");
+      acoes.className = "acoes";
+
+      const bCurtir = document.createElement("button");
+      bCurtir.className = curtiu ? "" : "sec";
+      bCurtir.textContent = `${curtiu ? "♥" : "♡"} ${st.curtidas}`;
+      bCurtir.onclick = () => toggleCurtir(p.id, p.autor, perfilContextoId);
+
+      const bCom = document.createElement("button");
+      bCom.className = "sec";
+      bCom.dataset.btnCom = String(p.id);
+      bCom.textContent = `💬 ${st.comentarios}`;
+      bCom.onclick = async () => {
+        if (comentariosAbertos.has(p.id)) {
+          comentariosAbertos.delete(p.id);
+          comBox.classList.add("oculto");
+        } else {
+          comentariosAbertos.add(p.id);
+          comBox.classList.remove("oculto");
+          await carregarComentarios(p.id, comBox);
+        }
+      };
+
+      const bComentarNovo = document.createElement("button");
+      bComentarNovo.className = "sec";
+      bComentarNovo.textContent = "+ Resp";
+      bComentarNovo.onclick = () => comentar(p.id, p.autor, comBox);
+
+      const bRep = document.createElement("button");
+      bRep.className = "sec";
+      bRep.textContent = `🔁 ${st.reposts}`;
+      bRep.onclick = () => repostar(p, false, perfilContextoId);
+
+      const bQuote = document.createElement("button");
+      bQuote.className = "sec";
+      bQuote.textContent = `❝ ${st.quotes}`;
+      bQuote.onclick = () => repostar(p, true, perfilContextoId);
+
+      acoes.append(bCurtir, bCom, bComentarNovo, bRep, bQuote);
+      card.appendChild(acoes);
+      card.appendChild(comBox);
+      return card;
+    }
+
+    async function carregarFeed() {
+      const box = $("lista-feed");
+      let res = await banco
+        .from("publicacoes")
+        .select("*, perfis!publicacoes_autor_fkey(id, usuario, nome_publico, foto)")
+        .order("id", { ascending: false });
+
+      if (res.error) {
+        const simples = await banco
+          .from("publicacoes")
+          .select("*")
+          .order("id", { ascending: false });
+        if (simples.error) return avisar(simples.error.message);
+        res = { data: await anexarPerfis(simples.data), error: null };
+      }
+
+      const data = res.data || [];
+      await carregarEstatisticas(data);
+      box.innerHTML = "";
+      if (!data.length) box.innerHTML = "<p class='muted'>Nenhum post ainda. Vá em Publicar!</p>";
+      for (const p of data) box.appendChild(renderPost(p));
+
+      if (postDestacadoId) {
+        const alvo = document.getElementById(`post-${postDestacadoId}`);
+        if (alvo) alvo.scrollIntoView({ behavior: "smooth", block: "center" });
+        postDestacadoId = null;
+      }
+    }
+
+    async function buscarPessoas() {
+      const q = $("busca-pessoa").value.trim();
+      const { data, error } = await banco
+        .from("perfis")
+        .select("id, usuario, nome_publico, foto")
+        .or(`usuario.ilike.%${q}%,nome_publico.ilike.%${q}%`)
+        .limit(20);
+      const box = $("lista-pessoas");
+      if (error) return avisar(error.message);
+      box.innerHTML = "";
+      for (const u of data || []) {
+        const div = document.createElement("div");
+        div.className = "res-item";
+        div.style.justifyContent = "space-between";
+        const seg = seguindoSet.has(u.id);
+        div.innerHTML = `<div class="row" style="cursor:pointer">
+          ${u.foto ? `<img class="avatar-sm" src="${u.foto}">` : `<div class="avatar-sm"></div>`}
+          <div><strong>${u.nome_publico || u.usuario}</strong><div class="muted">@${u.usuario}</div></div></div>`;
+        div.querySelector(".row").onclick = () => abrirPerfil(u.id);
+
+        if (u.id !== eu.id) {
+          const btn = document.createElement("button");
+          btn.style.width = "auto"; btn.style.margin = "0";
+          btn.className = seg ? "sec" : "";
+          btn.textContent = seg ? "Seguindo" : "Seguir";
+          btn.onclick = async () => {
+            if (seguindoSet.has(u.id)) {
+              await banco.from("seguidores").delete().eq("seguidor_id", eu.id).eq("seguido_id", u.id);
+              seguindoSet.delete(u.id);
+            } else {
+              await banco.from("seguidores").insert({ seguidor_id: eu.id, seguido_id: u.id });
+              seguindoSet.add(u.id);
+              await notificar(u.id, "seguir");
+            }
+            buscarPessoas();
+          };
+          div.appendChild(btn);
+        }
+        box.appendChild(div);
+      }
+    }
+
+    async function abrirMeuPerfil() { await abrirPerfil(eu.id); }
+
+    async function abrirPerfil(perfilId) {
+      ir("perfil");
+      const box = $("perfil-conteudo");
+      box.innerHTML = "<p class='muted'>Carregando...</p>";
+      const { data: p } = await banco.from("perfis").select("*").eq("id", perfilId).maybeSingle();
+      if (!p) return box.innerHTML = "<p class='muted'>Perfil não encontrado.</p>";
+
+      let res = await banco
+        .from("publicacoes")
+        .select("*, perfis!publicacoes_autor_fkey(id, usuario, nome_publico, foto)")
+        .eq("autor", perfilId)
+        .order("id", { ascending: false });
+
+      if (res.error) {
+        const simples = await banco
+          .from("publicacoes")
+          .select("*")
+          .eq("autor", perfilId)
+          .order("id", { ascending: false });
+        res = { data: await anexarPerfis(simples.data), error: simples.error };
+      }
+
+      const posts = res.data || [];
+      await carregarEstatisticas(posts);
+      box.innerHTML = "";
+      const head = document.createElement("div");
+      head.className = "card";
+      head.innerHTML = `
+        ${p.banner_url ? `<img class="banner" src="${p.banner_url}">` : `<div class="banner"></div>`}
+        <div class="row" style="margin-top:-32px;padding:0 8px;align-items:flex-end">
+          ${p.foto ? `<img class="avatar" src="${p.foto}">` : `<div class="avatar"></div>`}
+          <div style="padding-bottom:6px">
+            <strong>${p.nome_publico || p.usuario}</strong>
+            <div class="muted">@${p.usuario}</div>
+          </div>
+        </div>
+        <div style="margin-top:10px">
+          ${p.spotify_handle ? `<span class="badge">Spotify: ${p.spotify_handle}</span>` : ""}
+          ${p.letterboxd_handle ? `<span class="badge">Letterboxd: ${p.letterboxd_handle}</span>` : ""}
+          ${p.skoob_handle ? `<span class="badge">Skoob: ${p.skoob_handle}</span>` : ""}
+        </div>`;
+      box.appendChild(head);
+
+      const titulo = document.createElement("p");
+      titulo.className = "muted";
+      titulo.textContent = `Posts (${posts.length}) — visão pública do perfil`;
+      box.appendChild(titulo);
+
+      for (const post of posts) box.appendChild(renderPost(post, perfilId));
+    }
+
+    async function carregarNotificacoes() {
+      const { data, error } = await banco
+        .from("notificacoes")
+        .select("*, ator:ator_id(usuario, nome_publico)")
+        .eq("destinatario_id", eu.id)
+        .order("id", { ascending: false })
+        .limit(40);
+      const box = $("lista-notificacoes");
+      if (error) return avisar(error.message);
+      box.innerHTML = "";
+      if (!data?.length) return box.innerHTML = "<p class='muted'>Sem notificações por enquanto.</p>";
+
+      const pubIds = [...new Set((data || []).map(n => n.publicacao_id).filter(Boolean))];
+      let mapaPubs = new Map();
+      if (pubIds.length) {
+        const { data: pubs } = await banco
+          .from("publicacoes")
+          .select("id, obra, tipo")
+          .in("id", pubIds);
+        mapaPubs = new Map((pubs || []).map(pub => [pub.id, pub]));
+      }
+
+      const labels = {
+        curtida: "curtiu", comentario: "comentou em",
+        repost: "repostou", quote: "citou com comentário", seguir: "começou a seguir você"
+      };
+      for (const n of data) {
+        const d = document.createElement("div");
+        d.className = "res-item";
+        if (!n.lida) d.style.borderColor = "var(--accent)";
+        const nome = n.ator?.nome_publico || n.ator?.usuario || "alguém";
+        const pub = mapaPubs.get(n.publicacao_id);
+        const refPub = pub ? ` ${pub.tipo === "post" ? "o post" : `a publicação <strong>${pub.obra}</strong>`} <span class="badge">${pub.tipo}</span>` : "";
+        d.innerHTML = `<div><strong>${nome}</strong> ${labels[n.tipo] || n.tipo}${refPub}</div>`;
+        if (n.publicacao_id) {
+          d.onclick = () => {
+            postDestacadoId = n.publicacao_id;
+            if (n.tipo === "comentario") comentariosAbertos.add(n.publicacao_id);
+            ir("feed");
+          };
+        }
+        box.appendChild(d);
+      }
+    }
+
+    async function marcarTodasLidas() {
+      await banco.from("notificacoes").update({ lida: true }).eq("destinatario_id", eu.id).eq("lida", false);
+      carregarNotificacoes();
+    }
+
+    function preencherConfig() {
+      if (!meuPerfil) return;
+      $("cfg-nome").value = meuPerfil.nome_publico || "";
+      $("cfg-usuario").value = meuPerfil.usuario || "";
+      $("cfg-tema").value = meuPerfil.tema || "claro";
+      $("cfg-cor").value = meuPerfil.cor_destaque || "#4f46e5";
+      $("cfg-idioma").value = meuPerfil.idioma || "pt-BR";
+      $("cfg-spotify").value = meuPerfil.spotify_handle || "";
+      $("cfg-letterboxd").value = meuPerfil.letterboxd_handle || "";
+      $("cfg-skoob").value = meuPerfil.skoob_handle || "";
+      $("cfg-email").value = eu?.email || "";
+    }
+
+    async function salvarConfig() {
+      const payload = {
+        nome_publico: $("cfg-nome").value.trim(),
+        usuario: $("cfg-usuario").value.trim().toLowerCase(),
+        tema: $("cfg-tema").value,
+        cor_destaque: $("cfg-cor").value,
+        idioma: $("cfg-idioma").value,
+        spotify_handle: $("cfg-spotify").value.trim(),
+        letterboxd_handle: $("cfg-letterboxd").value.trim(),
+        skoob_handle: $("cfg-skoob").value.trim()
+      };
+      try {
+        if ($("cfg-foto").files[0]) payload.foto = await uploadArquivo("avatares", $("cfg-foto").files[0], "avatar");
+        if ($("cfg-banner").files[0]) payload.banner_url = await uploadArquivo("banners", $("cfg-banner").files[0], "banner");
+      } catch (e) {
+        return avisar("Erro no upload: " + e.message);
+      }
+      const { error } = await banco.from("perfis").update(payload).eq("id", eu.id);
+      if (error) return avisar(error.message);
+      meuPerfil = { ...meuPerfil, ...payload };
+      aplicarAparencia(payload.tema, payload.cor_destaque, payload.idioma);
+      avisar("Configurações salvas!");
+    }
+
+    async function alterarEmail() {
+      const email = $("cfg-email").value.trim();
+      if (!email) return;
+      const { error } = await banco.auth.updateUser({ email });
+      avisar(error ? error.message : "Confirme a troca no seu e-mail.");
+    }
+
+    async function alterarSenha() {
+      const password = $("cfg-senha").value;
+      if (password.length < 6) return avisar("Use pelo menos 6 caracteres.");
+      const { error } = await banco.auth.updateUser({ password });
+      avisar(error ? error.message : "Senha atualizada!");
+      if (!error) $("cfg-senha").value = "";
+    }
+
+    function baixarSite() {
+      const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "engene1.html";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    async function sair() {
+      await banco.auth.signOut();
+      location.reload();
+    }
+
+    iniciar();
+  </script>
+</body>
+</html>
