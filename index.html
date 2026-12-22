@@ -6,45 +6,141 @@
   <title>engene</title>
   <style>
     body { font-family: sans-serif; max-width: 420px; margin: auto; padding: 20px; }
-    input, button { box-sizing: border-box; width: 100%; padding: 14px; margin-bottom: 10px; font-size: 16px; }
+    input, select, textarea, button { box-sizing: border-box; width: 100%; padding: 14px; margin-bottom: 10px; font-size: 16px; }
     button { background: #4f46e5; color: white; border: none; border-radius: 10px; }
+    .post { border-bottom: 1px solid #ddd; padding: 12px 0; white-space: pre-wrap; }
+    .post img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: block; }
   </style>
 </head>
 <body>
   <h1>engene</h1>
-  <input id="usuario" placeholder="Nome de usuário">
-  <input id="email" type="email" placeholder="E-mail">
-  <input id="senha" type="password" placeholder="Senha (mínimo 6)">
-  <button onclick="cadastrar()">Criar conta</button>
-  <button onclick="entrar()">Entrar</button>
+
+  <div id="login">
+    <input id="email" type="email" placeholder="E-mail">
+    <input id="senha" type="password" placeholder="Senha (mínimo 6)">
+    <button onclick="entrar()">Entrar</button>
+    <p>Não tem conta? Preencha acima e clique abaixo.</p>
+    <button onclick="cadastrar()">Criar conta</button>
+  </div>
+
+  <div id="perfil" hidden>
+    <h2>Último passo!</h2>
+    <p>Foto de perfil (opcional)</p>
+    <input id="foto" type="file" accept="image/jpeg,image/png,image/webp">
+    <input id="usuario" placeholder="Escolha seu nome de usuário">
+    <button onclick="salvarPerfil()">Continuar</button>
+  </div>
+
+  <div id="app" hidden>
+    <select id="tipo">
+      <option value="livro">📚 Livro</option>
+      <option value="filme">🎬 Filme</option>
+      <option value="musica">🎵 Música</option>
+    </select>
+    <input id="obra" placeholder="Nome da obra">
+    <select id="nota">
+      <option value="5">★★★★★</option>
+      <option value="4">★★★★</option>
+      <option value="3">★★★</option>
+      <option value="2">★★</option>
+      <option value="1">★</option>
+    </select>
+    <textarea id="texto" rows="3" placeholder="O que você achou?"></textarea>
+    <button onclick="publicar()">Publicar</button>
+    <button onclick="sair()">Sair</button>
+    <div id="feed"></div>
+  </div>
+
   <p id="msg"></p>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     const banco = supabase.createClient("https://csolcfljjcnhnhicvieh.supabase.co", "sb_publishable_szOZOpXlv_K9NPxTE-RNLA_eNfzA4tS");
-    const valor = id => document.getElementById(id).value.trim();
-    const avisar = texto => document.getElementById("msg").textContent = texto;
+    const pegar = id => document.getElementById(id);
+    const valor = id => pegar(id).value.trim();
+    const avisar = texto => pegar("msg").textContent = texto;
+
+    function mostrar(tela) {
+      for (const id of ["login", "perfil", "app"]) pegar(id).hidden = id !== tela;
+      avisar("");
+    }
 
     async function cadastrar() {
-      if (!valor("usuario")) return avisar("Escolha um nome de usuário.");
-      const { data, error } = await banco.auth.signUp({ email: valor("email"), password: valor("senha") });
-      if (error) return avisar(error.message);
-      criarPerfil(data.user.id);
+      const { error } = await banco.auth.signUp({ email: valor("email"), password: valor("senha") });
+      if (error) return avisar(error.code === "user_already_exists" ? "Esse e-mail já tem conta. Clique em Entrar." : error.message);
+      abrir();
     }
 
     async function entrar() {
-      const { data, error } = await banco.auth.signInWithPassword({ email: valor("email"), password: valor("senha") });
-      if (error) return avisar(error.message);
-      const { data: perfil } = await banco.from("perfis").select().eq("id", data.user.id).maybeSingle();
-      if (perfil) return avisar("Olá, " + perfil.usuario + "!");
-      if (!valor("usuario")) return avisar("Preencha o nome de usuário e clique em Entrar.");
-      criarPerfil(data.user.id);
+      const { error } = await banco.auth.signInWithPassword({ email: valor("email"), password: valor("senha") });
+      if (error) return avisar("Não deu para entrar. Confira o e-mail e a senha.");
+      abrir();
     }
 
-    async function criarPerfil(id) {
-      const { error } = await banco.from("perfis").insert({ id: id, usuario: valor("usuario") });
-      avisar(error ? "Não deu (o nome pode já existir). Tente outro e clique em Entrar." : "Conta criada!");
+    async function abrir() {
+      const { data: { session } } = await banco.auth.getSession();
+      if (!session) return;
+      const { data: perfil, error } = await banco.from("perfis").select().eq("id", session.user.id).maybeSingle();
+      if (error) return avisar(error.message);
+      if (!perfil) return mostrar("perfil");
+      mostrar("app");
+      carregar();
     }
+
+    async function salvarPerfil() {
+      if (!valor("usuario")) return avisar("Escolha um nome de usuário.");
+      const { data: { session } } = await banco.auth.getSession();
+      const id = session.user.id;
+      const arquivo = pegar("foto").files[0];
+      let foto = null;
+      if (arquivo) {
+        const caminho = id + "/" + Date.now();
+        const { error } = await banco.storage.from("avatares").upload(caminho, arquivo);
+        if (error) return avisar("Não deu para enviar a foto. Use JPG ou PNG de até 5 MB.");
+        foto = banco.storage.from("avatares").getPublicUrl(caminho).data.publicUrl;
+      }
+      const { error } = await banco.from("perfis").insert({ id: id, usuario: valor("usuario"), foto: foto });
+      if (error) return avisar("Não deu. Esse nome pode já existir, tente outro.");
+      abrir();
+    }
+
+    async function publicar() {
+      if (!valor("obra") || !valor("texto")) return avisar("Preencha a obra e a resenha.");
+      const { error } = await banco.from("publicacoes").insert({
+        tipo: valor("tipo"), obra: valor("obra"), nota: Number(valor("nota")), texto: valor("texto")
+      });
+      if (error) return avisar(error.message);
+      pegar("obra").value = "";
+      pegar("texto").value = "";
+      avisar("");
+      carregar();
+    }
+
+    async function carregar() {
+      const { data, error } = await banco.from("publicacoes")
+        .select("*, perfis(usuario, foto)").order("criado_em", { ascending: false }).limit(50);
+      if (error) return avisar(error.message);
+      const icones = { livro: "📚", filme: "🎬", musica: "🎵" };
+      pegar("feed").textContent = "";
+      for (const p of data) {
+        const post = document.createElement("div");
+        post.className = "post";
+        post.textContent = "@" + p.perfis.usuario + "\n" + icones[p.tipo] + " " + p.obra + " " + "★".repeat(p.nota) + "\n" + p.texto;
+        if (p.perfis.foto) {
+          const img = document.createElement("img");
+          img.src = p.perfis.foto;
+          post.prepend(img);
+        }
+        pegar("feed").appendChild(post);
+      }
+    }
+
+    async function sair() {
+      await banco.auth.signOut();
+      location.reload();
+    }
+
+    abrir();
   </script>
 </body>
 </html>
