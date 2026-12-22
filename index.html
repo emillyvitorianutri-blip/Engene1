@@ -1,138 +1,690 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="claro">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>engene</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Engene1</title>
   <style>
-    body { font-family: sans-serif; max-width: 420px; margin: auto; padding: 20px; }
-    input, select, textarea, button { box-sizing: border-box; width: 100%; padding: 14px; margin-bottom: 10px; font-size: 16px; }
-    button { background: #4f46e5; color: white; border: none; border-radius: 10px; }
-    .post { border-bottom: 1px solid #ddd; padding: 12px 0; white-space: pre-wrap; }
-    .post img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: block; }
+    :root {
+      --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+      --border: #e2e8f0; --accent: #4f46e5;
+    }
+    [data-theme="escuro"] {
+      --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--text);
+      margin: 0; padding: 0 0 80px 0;
+    }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px; margin-bottom: 12px;
+    }
+    input, select, textarea, button {
+      width: 100%; padding: 10px; margin-bottom: 8px;
+      border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 14px;
+    }
+    button {
+      background: var(--accent); color: #fff; border: none;
+      font-weight: 600; cursor: pointer;
+    }
+    button.sec {
+      background: transparent; color: var(--text); border: 1px solid var(--border);
+    }
+    .oculto { display: none !important; }
+    nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--card); border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around; padding: 8px 4px;
+      z-index: 20;
+    }
+    nav button {
+      width: auto; margin: 0; padding: 6px 8px; font-size: 12px;
+      background: transparent; color: var(--muted);
+    }
+    nav button.ativo { color: var(--accent); font-weight: 700; }
+    .banner {
+      width: 100%; height: 140px; object-fit: cover;
+      border-radius: 10px; background: var(--accent); display: block;
+    }
+    .avatar {
+      width: 68px; height: 68px; border-radius: 50%; object-fit: cover;
+      background: #cbd5e1; border: 3px solid var(--card);
+    }
+    .avatar-sm { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: #cbd5e1; }
+    .row { display: flex; align-items: center; gap: 10px; }
+    .acoes { display: flex; gap: 6px; margin-top: 8px; }
+    .acoes button { padding: 6px 8px; font-size: 12px; margin: 0; }
+    .capa { width: 52px; height: 74px; object-fit: cover; border-radius: 6px; background: #e2e8f0; flex-shrink: 0; }
+    .res-item {
+      display: flex; gap: 10px; align-items: center; padding: 8px;
+      border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; cursor: pointer;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 99px;
+      font-size: 11px; border: 1px solid var(--border); color: var(--muted); margin-right: 4px;
+    }
+    #msg {
+      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+      background: var(--text); color: var(--bg); padding: 8px 16px;
+      border-radius: 99px; font-size: 13px; z-index: 50;
+    }
   </style>
 </head>
 <body>
-  <h1>engene</h1>
+  <div id="msg" class="oculto"></div>
 
-  <div id="login">
-    <input id="email" type="email" placeholder="E-mail">
-    <input id="senha" type="password" placeholder="Senha (mínimo 6)">
-    <button onclick="entrar()">Entrar</button>
-    <p>Não tem conta? Preencha acima e clique abaixo.</p>
-    <button onclick="cadastrar()">Criar conta</button>
+  <div class="wrap">
+    <!-- LOGIN / CADASTRO -->
+    <div id="tela-auth" class="card">
+      <h2>Engene1</h2>
+      <p class="muted">Sua rede para livros, filmes e músicas.</p>
+      <input id="email" type="email" placeholder="E-mail">
+      <input id="senha" type="password" placeholder="Senha">
+      <button onclick="cadastrar()">Criar conta</button>
+      <button class="sec" onclick="entrar()">Entrar</button>
+    </div>
+
+    <!-- COMPLETAR PERFIL INICIAL -->
+    <div id="tela-onboarding" class="card oculto">
+      <h2>Complete seu perfil</h2>
+      <input id="onb-usuario" placeholder="Nome de usuário (ex: emilly)">
+      <input id="onb-nome" placeholder="Nome público">
+      <label class="muted">Foto de perfil (opcional)</label>
+      <input id="onb-foto" type="file" accept="image/*">
+      <button onclick="salvarOnboarding()">Salvar e entrar</button>
+    </div>
+
+    <!-- APP PRINCIPAL -->
+    <div id="app" class="oculto">
+      <!-- ABA FEED -->
+      <section id="aba-feed">
+        <div class="card">
+          <h3 style="margin-top:0" data-i18n="feed">Feed</h3>
+          <div id="lista-feed"></div>
+        </div>
+      </section>
+
+      <!-- ABA BUSCAR OBRA & PUBLICAR -->
+      <section id="aba-publicar" class="oculto">
+        <div class="card">
+          <h3 style="margin-top:0" data-i18n="publicar">Nova resenha</h3>
+          <select id="pub-tipo">
+            <option value="livro">Livro (Open Library)</option>
+            <option value="musica">Música (iTunes)</option>
+            <option value="filme">Filme (manual)</option>
+          </select>
+          <div class="row">
+            <input id="busca-obra" placeholder="Pesquisar livro ou música..." style="margin:0">
+            <button onclick="buscarObra()" style="width:auto;margin:0;white-space:nowrap">Buscar</button>
+          </div>
+          <div id="resultados-obra" style="margin-top:8px"></div>
+
+          <input id="pub-obra" placeholder="Título da obra selecionada">
+          <input id="pub-capa" type="hidden">
+          <select id="pub-nota">
+            <option value="5">★★★★★ (5)</option>
+            <option value="4">★★★★ (4)</option>
+            <option value="3">★★★ (3)</option>
+            <option value="2">★★ (2)</option>
+            <option value="1">★ (1)</option>
+          </select>
+          <textarea id="pub-texto" rows="3" placeholder="Escreva sua opinião ou resenha..."></textarea>
+          <button onclick="publicar()">Publicar</button>
+        </div>
+      </section>
+
+      <!-- ABA PESSOAS -->
+      <section id="aba-pessoas" class="oculto">
+        <div class="card">
+          <h3 style="margin-top:0" data-i18n="pessoas">Buscar pessoas</h3>
+          <div class="row">
+            <input id="busca-pessoa" placeholder="@usuario ou nome" style="margin:0">
+            <button onclick="buscarPessoas()" style="width:auto;margin:0">Buscar</button>
+          </div>
+          <div id="lista-pessoas" style="margin-top:10px"></div>
+        </div>
+      </section>
+
+      <!-- ABA NOTIFICAÇÕES -->
+      <section id="aba-notificacoes" class="oculto">
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <h3 style="margin:0" data-i18n="notificacoes">Notificações</h3>
+            <button class="sec" onclick="marcarTodasLidas()" style="width:auto;margin:0;padding:6px 10px;font-size:12px">Marcar lidas</button>
+          </div>
+          <div id="lista-notificacoes" style="margin-top:10px"></div>
+        </div>
+      </section>
+
+      <!-- ABA PERFIL (VISÃO PÚBLICA) -->
+      <section id="aba-perfil" class="oculto">
+        <div id="perfil-conteudo"></div>
+      </section>
+
+      <!-- ABA CONFIGURAÇÕES -->
+      <section id="aba-config" class="oculto">
+        <div class="card">
+          <h3 style="margin-top:0" data-i18n="config">Configurações</h3>
+          <label class="muted">Nome público</label>
+          <input id="cfg-nome" placeholder="Nome público">
+          <label class="muted">Nome de usuário (@)</label>
+          <input id="cfg-usuario" placeholder="usuario">
+          <label class="muted">Nova foto de perfil</label>
+          <input id="cfg-foto" type="file" accept="image/*">
+          <label class="muted">Novo banner (estilo Twitter)</label>
+          <input id="cfg-banner" type="file" accept="image/*">
+
+          <label class="muted">Tema</label>
+          <select id="cfg-tema">
+            <option value="claro">Claro</option>
+            <option value="escuro">Escuro</option>
+          </select>
+
+          <label class="muted">Cor de destaque (qualquer cor)</label>
+          <input id="cfg-cor" type="color" value="#4f46e5" style="height:44px;padding:4px">
+
+          <label class="muted">Idioma</label>
+          <select id="cfg-idioma">
+            <option value="pt-BR">Português (Brasil)</option>
+            <option value="en">English</option>
+            <option value="es">Español</option>
+          </select>
+
+          <label class="muted">Contas externas (@ ou link público)</label>
+          <input id="cfg-spotify" placeholder="Spotify (@usuario ou link)">
+          <input id="cfg-letterboxd" placeholder="Letterboxd (@usuario)">
+          <input id="cfg-skoob" placeholder="Skoob (@usuario ou link)">
+
+          <button onclick="salvarConfig()">Salvar perfil e aparência</button>
+        </div>
+
+        <div class="card">
+          <h4 style="margin-top:0">Conta (E-mail e Senha)</h4>
+          <input id="cfg-email" type="email" placeholder="Novo e-mail">
+          <button class="sec" onclick="alterarEmail()">Alterar e-mail</button>
+          <input id="cfg-senha" type="password" placeholder="Nova senha (mín. 6 caracteres)">
+          <button class="sec" onclick="alterarSenha()">Alterar senha</button>
+          <button class="sec" onclick="sair()" style="margin-top:8px">Sair da conta</button>
+        </div>
+      </section>
+    </div>
   </div>
 
-  <div id="perfil" hidden>
-    <h2>Último passo!</h2>
-    <p>Foto de perfil (opcional)</p>
-    <input id="foto" type="file" accept="image/jpeg,image/png,image/webp">
-    <input id="usuario" placeholder="Escolha seu nome de usuário">
-    <button onclick="salvarPerfil()">Continuar</button>
-  </div>
-
-  <div id="app" hidden>
-    <select id="tipo">
-      <option value="livro">📚 Livro</option>
-      <option value="filme">🎬 Filme</option>
-      <option value="musica">🎵 Música</option>
-    </select>
-    <input id="obra" placeholder="Nome da obra">
-    <select id="nota">
-      <option value="5">★★★★★</option>
-      <option value="4">★★★★</option>
-      <option value="3">★★★</option>
-      <option value="2">★★</option>
-      <option value="1">★</option>
-    </select>
-    <textarea id="texto" rows="3" placeholder="O que você achou?"></textarea>
-    <button onclick="publicar()">Publicar</button>
-    <button onclick="sair()">Sair</button>
-    <div id="feed"></div>
-  </div>
-
-  <p id="msg"></p>
+  <nav id="nav" class="oculto">
+    <button onclick="ir('feed')" id="btn-feed" class="ativo">Feed</button>
+    <button onclick="ir('publicar')" id="btn-publicar">Publicar</button>
+    <button onclick="ir('pessoas')" id="btn-pessoas">Pessoas</button>
+    <button onclick="ir('notificacoes')" id="btn-notificacoes">Alertas</button>
+    <button onclick="abrirMeuPerfil()" id="btn-perfil">Perfil</button>
+    <button onclick="ir('config')" id="btn-config">Config</button>
+  </nav>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     const banco = supabase.createClient("https://csolcfljjcnhnhicvieh.supabase.co", "sb_publishable_szOZOpXlv_K9NPxTE-RNLA_eNfzA4tS");
-    const pegar = id => document.getElementById(id);
-    const valor = id => pegar(id).value.trim();
-    const avisar = texto => pegar("msg").textContent = texto;
+    const $ = (id) => document.getElementById(id);
+    let eu = null;
+    let meuPerfil = null;
+    let seguindoSet = new Set();
+    let minhasCurtidas = new Set();
 
-    function mostrar(tela) {
-      for (const id of ["login", "perfil", "app"]) pegar(id).hidden = id !== tela;
-      avisar("");
+    const I18N = {
+      "pt-BR": { feed: "Feed", publicar: "Nova resenha", pessoas: "Buscar pessoas", notificacoes: "Notificações", config: "Configurações" },
+      "en": { feed: "Feed", publicar: "New review", pessoas: "Search people", notificacoes: "Notifications", config: "Settings" },
+      "es": { feed: "Inicio", publicar: "Nueva reseña", pessoas: "Buscar personas", notificacoes: "Notificaciones", config: "Ajustes" }
+    };
+
+    function avisar(texto) {
+      const el = $("msg");
+      el.textContent = texto;
+      el.classList.remove("oculto");
+      clearTimeout(window._msgT);
+      window._msgT = setTimeout(() => el.classList.add("oculto"), 3500);
+    }
+
+    function aplicarAparencia(tema, cor, idioma) {
+      document.documentElement.setAttribute("data-theme", tema === "escuro" ? "escuro" : "claro");
+      if (cor) document.documentElement.style.setProperty("--accent", cor);
+      const dict = I18N[idioma] || I18N["pt-BR"];
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const k = el.getAttribute("data-i18n");
+        if (dict[k]) el.textContent = dict[k];
+      });
+    }
+
+    function ir(aba) {
+      ["feed", "publicar", "pessoas", "notificacoes", "perfil", "config"].forEach(a => {
+        $("aba-" + a).classList.toggle("oculto", a !== aba);
+        $("btn-" + a).classList.toggle("ativo", a === aba);
+      });
+      if (aba === "feed") carregarFeed();
+      if (aba === "notificacoes") carregarNotificacoes();
+      if (aba === "config") preencherConfig();
     }
 
     async function cadastrar() {
-      const { error } = await banco.auth.signUp({ email: valor("email"), password: valor("senha") });
-      if (error) return avisar(error.code === "user_already_exists" ? "Esse e-mail já tem conta. Clique em Entrar." : error.message);
-      abrir();
+      const { data, error } = await banco.auth.signUp({
+        email: $("email").value.trim(),
+        password: $("senha").value
+      });
+      if (error) return avisar(error.message);
+      if (!data.session) return avisar("Conta criada! Confirme o e-mail e depois entre.");
+      eu = data.user;
+      $("tela-auth").classList.add("oculto");
+      $("tela-onboarding").classList.remove("oculto");
     }
 
     async function entrar() {
-      const { error } = await banco.auth.signInWithPassword({ email: valor("email"), password: valor("senha") });
-      if (error) return avisar("Não deu para entrar. Confira o e-mail e a senha.");
-      abrir();
-    }
-
-    async function abrir() {
-      const { data: { session } } = await banco.auth.getSession();
-      if (!session) return;
-      const { data: perfil, error } = await banco.from("perfis").select().eq("id", session.user.id).maybeSingle();
+      const { error } = await banco.auth.signInWithPassword({
+        email: $("email").value.trim(),
+        password: $("senha").value
+      });
       if (error) return avisar(error.message);
-      if (!perfil) return mostrar("perfil");
-      mostrar("app");
-      carregar();
+      await iniciar();
     }
 
-    async function salvarPerfil() {
-      if (!valor("usuario")) return avisar("Escolha um nome de usuário.");
-      const { data: { session } } = await banco.auth.getSession();
-      const id = session.user.id;
-      const arquivo = pegar("foto").files[0];
-      let foto = null;
-      if (arquivo) {
-        const caminho = id + "/" + Date.now();
-        const { error } = await banco.storage.from("avatares").upload(caminho, arquivo);
-        if (error) return avisar("Não deu para enviar a foto. Use JPG ou PNG de até 5 MB.");
-        foto = banco.storage.from("avatares").getPublicUrl(caminho).data.publicUrl;
+    async function uploadArquivo(bucket, arquivo, nomeBase) {
+      const ext = (arquivo.name.split(".").pop() || "jpg").toLowerCase();
+      const caminho = `${eu.id}/${nomeBase}-${Date.now()}.${ext}`;
+      const up = await banco.storage.from(bucket).upload(caminho, arquivo, { upsert: true });
+      if (up.error) throw new Error(up.error.message);
+      return banco.storage.from(bucket).getPublicUrl(caminho).data.publicUrl;
+    }
+
+    async function salvarOnboarding() {
+      const usuario = $("onb-usuario").value.trim().toLowerCase();
+      if (!usuario) return avisar("Escolha um nome de usuário.");
+      const payload = { id: eu.id, usuario, nome_publico: $("onb-nome").value.trim() || usuario };
+      const arq = $("onb-foto").files[0];
+      if (arq) {
+        try { payload.foto = await uploadArquivo("avatares", arq, "avatar"); }
+        catch (e) { return avisar("Erro na foto: " + e.message); }
       }
-      const { error } = await banco.from("perfis").insert({ id: id, usuario: valor("usuario"), foto: foto });
-      if (error) return avisar("Não deu. Esse nome pode já existir, tente outro.");
-      abrir();
+      const { error } = await banco.from("perfis").upsert(payload);
+      if (error) return avisar(error.message);
+      await iniciar();
+    }
+
+    async function iniciar() {
+      const { data: { user } } = await banco.auth.getUser();
+      if (!user) {
+        $("tela-auth").classList.remove("oculto");
+        $("tela-onboarding").classList.add("oculto");
+        $("app").classList.add("oculto");
+        $("nav").classList.add("oculto");
+        return;
+      }
+      eu = user;
+      const { data: perfil } = await banco.from("perfis").select("*").eq("id", eu.id).maybeSingle();
+      if (!perfil?.usuario) {
+        $("tela-auth").classList.add("oculto");
+        $("tela-onboarding").classList.remove("oculto");
+        return;
+      }
+      meuPerfil = perfil;
+      aplicarAparencia(perfil.tema, perfil.cor_destaque, perfil.idioma);
+
+      const { data: seg } = await banco.from("seguidores").select("seguido_id").eq("seguidor_id", eu.id);
+      seguindoSet = new Set((seg || []).map(x => x.seguido_id));
+
+      const { data: cur } = await banco.from("curtidas").select("publicacao_id").eq("usuario_id", eu.id);
+      minhasCurtidas = new Set((cur || []).map(x => x.publicacao_id));
+
+      $("tela-auth").classList.add("oculto");
+      $("tela-onboarding").classList.add("oculto");
+      $("app").classList.remove("oculto");
+      $("nav").classList.remove("oculto");
+      ir("feed");
+    }
+
+    async function buscarObra() {
+      const tipo = $("pub-tipo").value;
+      const q = $("busca-obra").value.trim();
+      const box = $("resultados-obra");
+      if (!q) return avisar("Digite o nome da obra.");
+      box.innerHTML = "<p class='muted'>Buscando...</p>";
+
+      try {
+        let itens = [];
+        if (tipo === "livro") {
+          const r = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=5`);
+          const j = await r.json();
+          itens = (j.docs || []).map(d => ({
+            titulo: d.title,
+            sub: (d.author_name || []).slice(0, 2).join(", "),
+            capa: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : ""
+          }));
+        } else if (tipo === "musica") {
+          const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=5`);
+          const j = await r.json();
+          itens = (j.results || []).map(m => ({
+            titulo: `${m.trackName} — ${m.artistName}`,
+            sub: m.collectionName || "",
+            capa: m.artworkUrl100 || ""
+          }));
+        } else {
+          box.innerHTML = "<p class='muted'>Para filmes, digite o título abaixo e publique.</p>";
+          return;
+        }
+        box.innerHTML = "";
+        for (const it of itens) {
+          const div = document.createElement("div");
+          div.className = "res-item";
+          div.innerHTML = `${it.capa ? `<img class="capa" src="${it.capa}">` : `<div class="capa"></div>`}
+            <div><strong>${it.titulo}</strong><div class="muted">${it.sub}</div></div>`;
+          div.onclick = () => {
+            $("pub-obra").value = it.titulo;
+            $("pub-capa").value = it.capa;
+            box.innerHTML = `<p class="muted">Selecionado: <strong>${it.titulo}</strong></p>`;
+          };
+          box.appendChild(div);
+        }
+      } catch (e) {
+        box.innerHTML = "<p class='muted'>Não foi possível buscar agora. Você pode digitar manualmente.</p>";
+      }
     }
 
     async function publicar() {
-      if (!valor("obra") || !valor("texto")) return avisar("Preencha a obra e a resenha.");
+      const obra = $("pub-obra").value.trim();
+      const texto = $("pub-texto").value.trim();
+      if (!obra || !texto) return avisar("Preencha o título e a resenha.");
       const { error } = await banco.from("publicacoes").insert({
-        tipo: valor("tipo"), obra: valor("obra"), nota: Number(valor("nota")), texto: valor("texto")
+        tipo: $("pub-tipo").value,
+        obra,
+        obra_capa: $("pub-capa").value || null,
+        nota: Number($("pub-nota").value),
+        texto
       });
       if (error) return avisar(error.message);
-      pegar("obra").value = "";
-      pegar("texto").value = "";
-      avisar("");
-      carregar();
+      $("pub-obra").value = ""; $("pub-capa").value = ""; $("pub-texto").value = ""; $("resultados-obra").innerHTML = "";
+      avisar("Publicado!");
+      ir("feed");
     }
 
-    async function carregar() {
-      const { data, error } = await banco.from("publicacoes")
-        .select("*, perfis(usuario, foto)").order("criado_em", { ascending: false }).limit(50);
-      if (error) return avisar(error.message);
-      const icones = { livro: "📚", filme: "🎬", musica: "🎵" };
-      pegar("feed").textContent = "";
-      for (const p of data) {
-        const post = document.createElement("div");
-        post.className = "post";
-        post.textContent = "@" + p.perfis.usuario + "\n" + icones[p.tipo] + " " + p.obra + " " + "★".repeat(p.nota) + "\n" + p.texto;
-        if (p.perfis.foto) {
-          const img = document.createElement("img");
-          img.src = p.perfis.foto;
-          post.prepend(img);
-        }
-        pegar("feed").appendChild(post);
+    async function notificar(destinatarioId, tipo, publicacaoId = null) {
+      if (!destinatarioId || destinatarioId === eu.id) return;
+      await banco.from("notificacoes").insert({
+        destinatario_id: destinatarioId, ator_id: eu.id, tipo, publicacao_id: publicacaoId
+      });
+    }
+
+    async function toggleCurtir(pubId, autorId) {
+      if (minhasCurtidas.has(pubId)) {
+        await banco.from("curtidas").delete().eq("usuario_id", eu.id).eq("publicacao_id", pubId);
+        minhasCurtidas.delete(pubId);
+      } else {
+        await banco.from("curtidas").insert({ usuario_id: eu.id, publicacao_id: pubId });
+        minhasCurtidas.add(pubId);
+        await notificar(autorId, "curtida", pubId);
       }
+      carregarFeed();
+    }
+
+    async function repostar(p, comComentario) {
+      let texto = p.texto;
+      let tipo = "repost";
+      if (comComentario) {
+        const resp = prompt("Escreva seu comentário para o repost:");
+        if (!resp || !resp.trim()) return;
+        texto = resp.trim();
+        tipo = "quote";
+      }
+      const { error } = await banco.from("publicacoes").insert({
+        tipo: p.tipo, obra: p.obra, obra_capa: p.obra_capa, nota: p.nota,
+        texto, repost_de: p.id, eh_repost: !comComentario
+      });
+      if (error) return avisar(error.message);
+      await notificar(p.autor, tipo, p.id);
+      avisar(comComentario ? "Repostado com comentário!" : "Repostado!");
+      carregarFeed();
+    }
+
+    async function comentar(pubId, autorId) {
+      const texto = prompt("Seu comentário:");
+      if (!texto || !texto.trim()) return;
+      const { error } = await banco.from("comentarios").insert({
+        publicacao_id: pubId, texto: texto.trim()
+      });
+      if (error) return avisar(error.message);
+      await notificar(autorId, "comentario", pubId);
+      avisar("Comentário enviado!");
+    }
+
+    function renderPost(p) {
+      const card = document.createElement("div");
+      card.className = "card";
+      const autorNome = p.perfis?.nome_publico || p.perfis?.usuario || "usuário";
+      const autorUser = p.perfis?.usuario || "usuario";
+      const foto = p.perfis?.foto || "";
+      const curtiu = minhasCurtidas.has(p.id);
+
+      const header = document.createElement("div");
+      header.className = "row";
+      header.style.cursor = "pointer";
+      header.onclick = () => abrirPerfil(p.autor);
+      header.innerHTML = `${foto ? `<img class="avatar-sm" src="${foto}">` : `<div class="avatar-sm"></div>`}
+        <div><strong>${autorNome}</strong> <span class="muted">@${autorUser}</span>
+        ${p.eh_repost ? `<span class="badge">Repost</span>` : ""}</div>`;
+      card.appendChild(header);
+
+      const corpo = document.createElement("div");
+      corpo.className = "row";
+      corpo.style.marginTop = "8px";
+      corpo.style.alignItems = "flex-start";
+      corpo.innerHTML = `${p.obra_capa ? `<img class="capa" src="${p.obra_capa}">` : ""}
+        <div><div><strong>${p.obra}</strong> <span class="badge">${p.tipo}</span> <span class="muted">${"★".repeat(p.nota || 0)}</span></div>
+        <p style="margin:6px 0 0 0"></p></div>`;
+      corpo.querySelector("p").textContent = p.texto;
+      card.appendChild(corpo);
+
+      const acoes = document.createElement("div");
+      acoes.className = "acoes";
+      const bCurtir = document.createElement("button");
+      bCurtir.className = curtiu ? "" : "sec";
+      bCurtir.textContent = curtiu ? "♥ Curtido" : "♡ Curtir";
+      bCurtir.onclick = () => toggleCurtir(p.id, p.autor);
+
+      const bCom = document.createElement("button");
+      bCom.className = "sec"; bCom.textContent = "Comentar";
+      bCom.onclick = () => comentar(p.id, p.autor);
+
+      const bRep = document.createElement("button");
+      bRep.className = "sec"; bRep.textContent = "Repostar";
+      bRep.onclick = () => repostar(p, false);
+
+      const bQuote = document.createElement("button");
+      bQuote.className = "sec"; bQuote.textContent = "Citar";
+      bQuote.onclick = () => repostar(p, true);
+
+      acoes.append(bCurtir, bCom, bRep, bQuote);
+      card.appendChild(acoes);
+      return card;
+    }
+
+    async function carregarFeed() {
+      const { data, error } = await banco
+        .from("publicacoes")
+        .select("*, perfis(id, usuario, nome_publico, foto)")
+        .order("id", { ascending: false });
+      const box = $("lista-feed");
+      if (error) return avisar(error.message);
+      box.innerHTML = "";
+      if (!data?.length) box.innerHTML = "<p class='muted'>Nenhum post ainda. Vá em Publicar!</p>";
+      for (const p of data || []) box.appendChild(renderPost(p));
+    }
+
+    async function buscarPessoas() {
+      const q = $("busca-pessoa").value.trim();
+      const { data, error } = await banco
+        .from("perfis")
+        .select("id, usuario, nome_publico, foto")
+        .or(`usuario.ilike.%${q}%,nome_publico.ilike.%${q}%`)
+        .limit(20);
+      const box = $("lista-pessoas");
+      if (error) return avisar(error.message);
+      box.innerHTML = "";
+      for (const u of data || []) {
+        const div = document.createElement("div");
+        div.className = "res-item";
+        div.style.justifyContent = "space-between";
+        const seg = seguindoSet.has(u.id);
+        div.innerHTML = `<div class="row" style="cursor:pointer">
+          ${u.foto ? `<img class="avatar-sm" src="${u.foto}">` : `<div class="avatar-sm"></div>`}
+          <div><strong>${u.nome_publico || u.usuario}</strong><div class="muted">@${u.usuario}</div></div></div>`;
+        div.querySelector(".row").onclick = () => abrirPerfil(u.id);
+
+        if (u.id !== eu.id) {
+          const btn = document.createElement("button");
+          btn.style.width = "auto"; btn.style.margin = "0";
+          btn.className = seg ? "sec" : "";
+          btn.textContent = seg ? "Seguindo" : "Seguir";
+          btn.onclick = async () => {
+            if (seguindoSet.has(u.id)) {
+              await banco.from("seguidores").delete().eq("seguidor_id", eu.id).eq("seguido_id", u.id);
+              seguindoSet.delete(u.id);
+            } else {
+              await banco.from("seguidores").insert({ seguidor_id: eu.id, seguido_id: u.id });
+              seguindoSet.add(u.id);
+              await notificar(u.id, "seguir");
+            }
+            buscarPessoas();
+          };
+          div.appendChild(btn);
+        }
+        box.appendChild(div);
+      }
+    }
+
+    async function abrirMeuPerfil() { await abrirPerfil(eu.id); }
+
+    async function abrirPerfil(perfilId) {
+      ir("perfil");
+      const box = $("perfil-conteudo");
+      box.innerHTML = "<p class='muted'>Carregando...</p>";
+      const { data: p } = await banco.from("perfis").select("*").eq("id", perfilId).maybeSingle();
+      if (!p) return box.innerHTML = "<p class='muted'>Perfil não encontrado.</p>";
+
+      const { data: posts } = await banco
+        .from("publicacoes")
+        .select("*, perfis(id, usuario, nome_publico, foto)")
+        .eq("autor", perfilId)
+        .order("id", { ascending: false });
+
+      box.innerHTML = "";
+      const head = document.createElement("div");
+      head.className = "card";
+      head.innerHTML = `
+        ${p.banner_url ? `<img class="banner" src="${p.banner_url}">` : `<div class="banner"></div>`}
+        <div class="row" style="margin-top:-32px;padding:0 8px;align-items:flex-end">
+          ${p.foto ? `<img class="avatar" src="${p.foto}">` : `<div class="avatar"></div>`}
+          <div style="padding-bottom:6px">
+            <strong>${p.nome_publico || p.usuario}</strong>
+            <div class="muted">@${p.usuario}</div>
+          </div>
+        </div>
+        <div style="margin-top:10px">
+          ${p.spotify_handle ? `<span class="badge">Spotify: ${p.spotify_handle}</span>` : ""}
+          ${p.letterboxd_handle ? `<span class="badge">Letterboxd: ${p.letterboxd_handle}</span>` : ""}
+          ${p.skoob_handle ? `<span class="badge">Skoob: ${p.skoob_handle}</span>` : ""}
+        </div>`;
+      box.appendChild(head);
+
+      const titulo = document.createElement("p");
+      titulo.className = "muted";
+      titulo.textContent = `Posts (${(posts || []).length}) — visão pública do perfil`;
+      box.appendChild(titulo);
+
+      for (const post of posts || []) box.appendChild(renderPost(post));
+    }
+
+    async function carregarNotificacoes() {
+      const { data, error } = await banco
+        .from("notificacoes")
+        .select("*, ator:ator_id(usuario, nome_publico)")
+        .eq("destinatario_id", eu.id)
+        .order("id", { ascending: false })
+        .limit(40);
+      const box = $("lista-notificacoes");
+      if (error) return avisar(error.message);
+      box.innerHTML = "";
+      if (!data?.length) return box.innerHTML = "<p class='muted'>Sem notificações por enquanto.</p>";
+
+      const labels = {
+        curtida: "curtiu seu post", comentario: "comentou no seu post",
+        repost: "repostou seu post", quote: "repostou com comentário", seguir: "começou a seguir você"
+      };
+      for (const n of data) {
+        const d = document.createElement("div");
+        d.className = "res-item";
+        if (!n.lida) d.style.borderColor = "var(--accent)";
+        const nome = n.ator?.nome_publico || n.ator?.usuario || "alguém";
+        d.innerHTML = `<div><strong>${nome}</strong> ${labels[n.tipo] || n.tipo}</div>`;
+        box.appendChild(d);
+      }
+    }
+
+    async function marcarTodasLidas() {
+      await banco.from("notificacoes").update({ lida: true }).eq("destinatario_id", eu.id).eq("lida", false);
+      carregarNotificacoes();
+    }
+
+    function preencherConfig() {
+      if (!meuPerfil) return;
+      $("cfg-nome").value = meuPerfil.nome_publico || "";
+      $("cfg-usuario").value = meuPerfil.usuario || "";
+      $("cfg-tema").value = meuPerfil.tema || "claro";
+      $("cfg-cor").value = meuPerfil.cor_destaque || "#4f46e5";
+      $("cfg-idioma").value = meuPerfil.idioma || "pt-BR";
+      $("cfg-spotify").value = meuPerfil.spotify_handle || "";
+      $("cfg-letterboxd").value = meuPerfil.letterboxd_handle || "";
+      $("cfg-skoob").value = meuPerfil.skoob_handle || "";
+      $("cfg-email").value = eu?.email || "";
+    }
+
+    async function salvarConfig() {
+      const payload = {
+        nome_publico: $("cfg-nome").value.trim(),
+        usuario: $("cfg-usuario").value.trim().toLowerCase(),
+        tema: $("cfg-tema").value,
+        cor_destaque: $("cfg-cor").value,
+        idioma: $("cfg-idioma").value,
+        spotify_handle: $("cfg-spotify").value.trim(),
+        letterboxd_handle: $("cfg-letterboxd").value.trim(),
+        skoob_handle: $("cfg-skoob").value.trim()
+      };
+      try {
+        if ($("cfg-foto").files[0]) payload.foto = await uploadArquivo("avatares", $("cfg-foto").files[0], "avatar");
+        if ($("cfg-banner").files[0]) payload.banner_url = await uploadArquivo("banners", $("cfg-banner").files[0], "banner");
+      } catch (e) {
+        return avisar("Erro no upload: " + e.message);
+      }
+      const { error } = await banco.from("perfis").update(payload).eq("id", eu.id);
+      if (error) return avisar(error.message);
+      meuPerfil = { ...meuPerfil, ...payload };
+      aplicarAparencia(payload.tema, payload.cor_destaque, payload.idioma);
+      avisar("Configurações salvas!");
+    }
+
+    async function alterarEmail() {
+      const email = $("cfg-email").value.trim();
+      if (!email) return;
+      const { error } = await banco.auth.updateUser({ email });
+      avisar(error ? error.message : "Confirme a troca no seu e-mail.");
+    }
+
+    async function alterarSenha() {
+      const password = $("cfg-senha").value;
+      if (password.length < 6) return avisar("Use pelo menos 6 caracteres.");
+      const { error } = await banco.auth.updateUser({ password });
+      avisar(error ? error.message : "Senha atualizada!");
+      if (!error) $("cfg-senha").value = "";
     }
 
     async function sair() {
@@ -140,7 +692,7 @@
       location.reload();
     }
 
-    abrir();
+    iniciar();
   </script>
 </body>
 </html>
