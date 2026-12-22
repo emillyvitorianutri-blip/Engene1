@@ -58,18 +58,27 @@
     }
     .avatar-sm { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: #cbd5e1; }
     .row { display: flex; align-items: center; gap: 10px; }
-    .acoes { display: flex; gap: 6px; margin-top: 8px; }
-    .acoes button { padding: 6px 8px; font-size: 12px; margin: 0; }
+    .acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .acoes button { width: auto; flex: 1 1 auto; padding: 6px 8px; font-size: 12px; margin: 0; }
     .capa { width: 52px; height: 74px; object-fit: cover; border-radius: 6px; background: #e2e8f0; flex-shrink: 0; }
     .res-item {
-      display: flex; gap: 10px; align-items: center; padding: 8px;
+      display: flex; gap: 10px; align-items: center; padding: 10px;
       border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; cursor: pointer;
     }
+    .quote-box {
+      border-left: 3px solid var(--accent); padding: 8px 10px; margin-top: 8px;
+      background: rgba(79, 70, 229, 0.06); border-radius: 0 8px 8px 0; font-size: 13px;
+    }
+    .comentarios-box {
+      margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border);
+    }
+    .comentario-item { font-size: 13px; padding: 6px 0; border-bottom: 1px solid rgba(148,163,184,0.2); }
     .muted { color: var(--muted); font-size: 13px; }
     .badge {
       display: inline-block; padding: 2px 8px; border-radius: 99px;
       font-size: 11px; border: 1px solid var(--border); color: var(--muted); margin-right: 4px;
     }
+    .destaque-post { outline: 2px solid var(--accent); }
     #msg {
       position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
       background: var(--text); color: var(--bg); padding: 8px 16px;
@@ -234,6 +243,10 @@
     let meuPerfil = null;
     let seguindoSet = new Set();
     let minhasCurtidas = new Set();
+    let statsPosts = new Map();
+    let postsPorId = new Map();
+    let comentariosAbertos = new Set();
+    let postDestacadoId = null;
 
     const I18N = {
       "pt-BR": { feed: "Feed", publicar: "Nova resenha", pessoas: "Buscar pessoas", notificacoes: "Notificações", config: "Configurações" },
@@ -415,7 +428,7 @@
       });
     }
 
-    async function toggleCurtir(pubId, autorId) {
+    async function toggleCurtir(pubId, autorId, recarregarPerfilId = null) {
       if (minhasCurtidas.has(pubId)) {
         await banco.from("curtidas").delete().eq("usuario_id", eu.id).eq("publicacao_id", pubId);
         minhasCurtidas.delete(pubId);
@@ -424,14 +437,15 @@
         minhasCurtidas.add(pubId);
         await notificar(autorId, "curtida", pubId);
       }
-      carregarFeed();
+      if (recarregarPerfilId) await abrirPerfil(recarregarPerfilId);
+      else await carregarFeed();
     }
 
-    async function repostar(p, comComentario) {
+    async function repostar(p, comComentario, recarregarPerfilId = null) {
       let texto = p.texto;
       let tipo = "repost";
       if (comComentario) {
-        const resp = prompt("Escreva seu comentário para o repost:");
+        const resp = prompt("Escreva seu comentário para o repost (citação):");
         if (!resp || !resp.trim()) return;
         texto = resp.trim();
         tipo = "quote";
@@ -442,11 +456,12 @@
       });
       if (error) return avisar(error.message);
       await notificar(p.autor, tipo, p.id);
-      avisar(comComentario ? "Repostado com comentário!" : "Repostado!");
-      carregarFeed();
+      avisar(comComentario ? "Citado com comentário!" : "Repostado!");
+      if (recarregarPerfilId) await abrirPerfil(recarregarPerfilId);
+      else await carregarFeed();
     }
 
-    async function comentar(pubId, autorId) {
+    async function comentar(pubId, autorId, containerEl) {
       const texto = prompt("Seu comentário:");
       if (!texto || !texto.trim()) return;
       const { error } = await banco.from("comentarios").insert({
@@ -454,7 +469,49 @@
       });
       if (error) return avisar(error.message);
       await notificar(autorId, "comentario", pubId);
+      comentariosAbertos.add(pubId);
       avisar("Comentário enviado!");
+      if (containerEl) await carregarComentarios(pubId, containerEl);
+      const st = statsPosts.get(pubId) || { curtidas: 0, comentarios: 0, reposts: 0, quotes: 0 };
+      st.comentarios += 1;
+      statsPosts.set(pubId, st);
+      const btnCom = document.querySelector(`[data-btn-com="${pubId}"]`);
+      if (btnCom) btnCom.textContent = `💬 ${st.comentarios}`;
+    }
+
+    async function carregarComentarios(pubId, containerEl) {
+      containerEl.innerHTML = "<p class='muted'>Carregando comentários...</p>";
+      const { data, error } = await banco
+        .from("comentarios")
+        .select("id, texto, criado_em, autor_id")
+        .eq("publicacao_id", pubId)
+        .order("id", { ascending: true });
+      if (error) {
+        containerEl.innerHTML = `<p class='muted'>Erro: ${error.message}</p>`;
+        return;
+      }
+      const ids = [...new Set((data || []).map(c => c.autor_id).filter(Boolean))];
+      let mapa = new Map();
+      if (ids.length) {
+        const { data: perfis } = await banco.from("perfis").select("id, usuario, nome_publico").in("id", ids);
+        mapa = new Map((perfis || []).map(u => [u.id, u]));
+      }
+      containerEl.innerHTML = "";
+      if (!data?.length) {
+        containerEl.innerHTML = "<p class='muted'>Ainda não há comentários.</p>";
+        return;
+      }
+      for (const c of data) {
+        const u = mapa.get(c.autor_id);
+        const item = document.createElement("div");
+        item.className = "comentario-item";
+        const nome = u?.nome_publico || u?.usuario || "usuário";
+        item.innerHTML = `<strong>${nome}</strong> <span class="muted">@${u?.usuario || "usuario"}</span>: `;
+        const txt = document.createElement("span");
+        txt.textContent = c.texto;
+        item.appendChild(txt);
+        containerEl.appendChild(item);
+      }
     }
 
     async function anexarPerfis(posts) {
@@ -472,13 +529,47 @@
       });
     }
 
-    function renderPost(p) {
+    async function carregarEstatisticas(posts) {
+      const ids = (posts || []).map(p => p.id).filter(Boolean);
+      statsPosts = new Map();
+      postsPorId = new Map((posts || []).map(p => [p.id, p]));
+      for (const id of ids) {
+        statsPosts.set(id, { curtidas: 0, comentarios: 0, reposts: 0, quotes: 0 });
+      }
+      if (!ids.length) return;
+
+      const [curRes, comRes, repRes] = await Promise.all([
+        banco.from("curtidas").select("publicacao_id").in("publicacao_id", ids),
+        banco.from("comentarios").select("publicacao_id").in("publicacao_id", ids),
+        banco.from("publicacoes").select("repost_de, eh_repost").in("repost_de", ids)
+      ]);
+
+      for (const row of curRes.data || []) {
+        const st = statsPosts.get(row.publicacao_id);
+        if (st) st.curtidas += 1;
+      }
+      for (const row of comRes.data || []) {
+        const st = statsPosts.get(row.publicacao_id);
+        if (st) st.comentarios += 1;
+      }
+      for (const row of repRes.data || []) {
+        const st = statsPosts.get(row.repost_de);
+        if (!st) continue;
+        if (row.eh_repost) st.reposts += 1;
+        else st.quotes += 1;
+      }
+    }
+
+    function renderPost(p, perfilContextoId = null) {
       const card = document.createElement("div");
-      card.className = "card";
+      card.className = "card" + (postDestacadoId === p.id ? " destaque-post" : "");
+      card.id = `post-${p.id}`;
+
       const autorNome = p.perfis?.nome_publico || p.perfis?.usuario || "usuário";
       const autorUser = p.perfis?.usuario || "usuario";
       const foto = p.perfis?.foto || "";
       const curtiu = minhasCurtidas.has(p.id);
+      const st = statsPosts.get(p.id) || { curtidas: 0, comentarios: 0, reposts: 0, quotes: 0 };
 
       const header = document.createElement("div");
       header.className = "row";
@@ -486,7 +577,7 @@
       header.onclick = () => abrirPerfil(p.autor);
       header.innerHTML = `${foto ? `<img class="avatar-sm" src="${foto}">` : `<div class="avatar-sm"></div>`}
         <div><strong>${autorNome}</strong> <span class="muted">@${autorUser}</span>
-        ${p.eh_repost ? `<span class="badge">Repost</span>` : ""}</div>`;
+        ${p.repost_de ? `<span class="badge">${p.eh_repost ? "Repost" : "Citação"}</span>` : ""}</div>`;
       card.appendChild(header);
 
       const corpo = document.createElement("div");
@@ -494,32 +585,78 @@
       corpo.style.marginTop = "8px";
       corpo.style.alignItems = "flex-start";
       corpo.innerHTML = `${p.obra_capa ? `<img class="capa" src="${p.obra_capa}">` : ""}
-        <div><div><strong>${p.obra}</strong> <span class="badge">${p.tipo}</span> <span class="muted">${"★".repeat(p.nota || 0)}</span></div>
+        <div style="flex:1"><div><strong>${p.obra}</strong> <span class="badge">${p.tipo}</span> <span class="muted">${"★".repeat(p.nota || 0)}</span></div>
         <p style="margin:6px 0 0 0"></p></div>`;
       corpo.querySelector("p").textContent = p.texto;
       card.appendChild(corpo);
 
+      if (p.repost_de && postsPorId.get(p.repost_de)) {
+        const orig = postsPorId.get(p.repost_de);
+        const qBox = document.createElement("div");
+        qBox.className = "quote-box";
+        qBox.innerHTML = `<div class="muted">Publicação original: <strong>${orig.obra}</strong> (${orig.tipo})</div>`;
+        const qTxt = document.createElement("div");
+        qTxt.textContent = orig.texto;
+        qBox.appendChild(qTxt);
+        card.appendChild(qBox);
+      }
+
+      const resumo = document.createElement("div");
+      resumo.className = "muted";
+      resumo.style.marginTop = "8px";
+      resumo.textContent = `${st.curtidas} curtidas · ${st.comentarios} comentários · ${st.reposts} reposts · ${st.quotes} citações`;
+      card.appendChild(resumo);
+
+      const comBox = document.createElement("div");
+      comBox.className = "comentarios-box" + (comentariosAbertos.has(p.id) ? "" : " oculto");
+      if (comentariosAbertos.has(p.id)) carregarComentarios(p.id, comBox);
+
       const acoes = document.createElement("div");
       acoes.className = "acoes";
+
       const bCurtir = document.createElement("button");
       bCurtir.className = curtiu ? "" : "sec";
-      bCurtir.textContent = curtiu ? "♥ Curtido" : "♡ Curtir";
-      bCurtir.onclick = () => toggleCurtir(p.id, p.autor);
+      bCurtir.textContent = `${curtiu ? "♥" : "♡"} ${st.curtidas}`;
+      bCurtir.title = "Curtir";
+      bCurtir.onclick = () => toggleCurtir(p.id, p.autor, perfilContextoId);
 
       const bCom = document.createElement("button");
-      bCom.className = "sec"; bCom.textContent = "Comentar";
-      bCom.onclick = () => comentar(p.id, p.autor);
+      bCom.className = "sec";
+      bCom.dataset.btnCom = String(p.id);
+      bCom.textContent = `💬 ${st.comentarios}`;
+      bCom.title = "Ver e escrever comentários";
+      bCom.onclick = async () => {
+        if (comentariosAbertos.has(p.id)) {
+          comentariosAbertos.delete(p.id);
+          comBox.classList.add("oculto");
+        } else {
+          comentariosAbertos.add(p.id);
+          comBox.classList.remove("oculto");
+          await carregarComentarios(p.id, comBox);
+        }
+      };
+
+      const bComentarNovo = document.createElement("button");
+      bComentarNovo.className = "sec";
+      bComentarNovo.textContent = "+ Resp";
+      bComentarNovo.title = "Comentar";
+      bComentarNovo.onclick = () => comentar(p.id, p.autor, comBox);
 
       const bRep = document.createElement("button");
-      bRep.className = "sec"; bRep.textContent = "Repostar";
-      bRep.onclick = () => repostar(p, false);
+      bRep.className = "sec";
+      bRep.textContent = `🔁 ${st.reposts}`;
+      bRep.title = "Repostar";
+      bRep.onclick = () => repostar(p, false, perfilContextoId);
 
       const bQuote = document.createElement("button");
-      bQuote.className = "sec"; bQuote.textContent = "Citar";
-      bQuote.onclick = () => repostar(p, true);
+      bQuote.className = "sec";
+      bQuote.textContent = `❝ ${st.quotes}`;
+      bQuote.title = "Repostar com comentário";
+      bQuote.onclick = () => repostar(p, true, perfilContextoId);
 
-      acoes.append(bCurtir, bCom, bRep, bQuote);
+      acoes.append(bCurtir, bCom, bComentarNovo, bRep, bQuote);
       card.appendChild(acoes);
+      card.appendChild(comBox);
       return card;
     }
 
@@ -540,9 +677,16 @@
       }
 
       const data = res.data || [];
+      await carregarEstatisticas(data);
       box.innerHTML = "";
       if (!data.length) box.innerHTML = "<p class='muted'>Nenhum post ainda. Vá em Publicar!</p>";
       for (const p of data) box.appendChild(renderPost(p));
+
+      if (postDestacadoId) {
+        const alvo = document.getElementById(`post-${postDestacadoId}`);
+        if (alvo) alvo.scrollIntoView({ behavior: "smooth", block: "center" });
+        postDestacadoId = null;
+      }
     }
 
     async function buscarPessoas() {
@@ -612,6 +756,7 @@
       }
 
       const posts = res.data || [];
+      await carregarEstatisticas(posts);
       box.innerHTML = "";
       const head = document.createElement("div");
       head.className = "card";
@@ -636,7 +781,7 @@
       titulo.textContent = `Posts (${posts.length}) — visão pública do perfil`;
       box.appendChild(titulo);
 
-      for (const post of posts) box.appendChild(renderPost(post));
+      for (const post of posts) box.appendChild(renderPost(post, perfilId));
     }
 
     async function carregarNotificacoes() {
@@ -651,16 +796,35 @@
       box.innerHTML = "";
       if (!data?.length) return box.innerHTML = "<p class='muted'>Sem notificações por enquanto.</p>";
 
+      const pubIds = [...new Set((data || []).map(n => n.publicacao_id).filter(Boolean))];
+      let mapaPubs = new Map();
+      if (pubIds.length) {
+        const { data: pubs } = await banco
+          .from("publicacoes")
+          .select("id, obra, tipo")
+          .in("id", pubIds);
+        mapaPubs = new Map((pubs || []).map(pub => [pub.id, pub]));
+      }
+
       const labels = {
-        curtida: "curtiu seu post", comentario: "comentou no seu post",
-        repost: "repostou seu post", quote: "repostou com comentário", seguir: "começou a seguir você"
+        curtida: "curtiu", comentario: "comentou em",
+        repost: "repostou", quote: "citou com comentário", seguir: "começou a seguir você"
       };
       for (const n of data) {
         const d = document.createElement("div");
         d.className = "res-item";
         if (!n.lida) d.style.borderColor = "var(--accent)";
         const nome = n.ator?.nome_publico || n.ator?.usuario || "alguém";
-        d.innerHTML = `<div><strong>${nome}</strong> ${labels[n.tipo] || n.tipo}</div>`;
+        const pub = mapaPubs.get(n.publicacao_id);
+        const refPub = pub ? ` a publicação <strong>${pub.obra}</strong> <span class="badge">${pub.tipo}</span>` : "";
+        d.innerHTML = `<div><strong>${nome}</strong> ${labels[n.tipo] || n.tipo}${refPub}</div>`;
+        if (n.publicacao_id) {
+          d.onclick = () => {
+            postDestacadoId = n.publicacao_id;
+            if (n.tipo === "comentario") comentariosAbertos.add(n.publicacao_id);
+            ir("feed");
+          };
+        }
         box.appendChild(d);
       }
     }
